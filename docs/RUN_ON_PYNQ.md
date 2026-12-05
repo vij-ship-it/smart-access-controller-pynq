@@ -1,7 +1,8 @@
 # Running the smart access controller on the PYNQ-Z2
 
-There are two ways to run the design. Do **Part B** first: it needs only the board and a USB cable
-and proves the FPGA logic works. Then do **Part C** for the full demo with the PC dashboard.
+There are two ways to run the design. **Part B** is an optional quick check that needs only the board and a
+USB cable. **Part C** is the full demo with the PC dashboard and can be done straight after Part A, entirely
+from Command Prompt.
 
 | | Part B: standalone | Part C: dashboard |
 |---|---|---|
@@ -59,14 +60,31 @@ For 0, just press BTN2. **BTN3** is `#` (enter), **BTN0** is `*` (clear).
    LD5 flashes white to warn that a duress code was used.
 8. **Reset:** hold BTN0 for 3 seconds.
 
-## Part C: the PC dashboard
+## Part C: the PC dashboard (all from Command Prompt)
 
-**C1. Build the dashboard bitstream.** In the Vivado Tcl Console:
+Everything here runs from **Command Prompt**; the Vivado window never opens. Vivado still builds the
+bitstream, but in batch mode. On this PC Vivado is installed at
+`D:\Program_Files\AMDDesignTools\2026.1\Vivado`.
+
+**C1. Build the dashboard bitstream** (10 to 15 minutes):
 ```
-cd C:/sac/vivado
-source build_overlay.tcl
+cd /d C:\sac
+vivado\build_overlay.bat
 ```
-Wait for `DONE: board/sac.bit and board/sac.hwh are ready` (10 to 15 minutes). The two files appear in `C:\sac\board`.
+The script finds Vivado, runs it in batch mode and ends with `BUILD OK: board\sac.bit and board\sac.hwh`.
+The full log is saved in `C:\sac\vivado\build_overlay.log`. If you prefer to type the Vivado command yourself:
+```
+cd /d C:\sac\vivado
+D:\Program_Files\AMDDesignTools\2026.1\Vivado\bin\vivado.bat -mode batch -nojournal -log build_overlay.log -source build_overlay.tcl
+```
+Check the two output files exist:
+```
+dir C:\sac\board\sac.bit C:\sac\board\sac.hwh
+```
+
+> If the build stops because a program was blocked, Windows Smart App Control is blocking Vivado's tools
+> (it blocked `xvlog` on this PC before). Build on a college lab PC instead and copy `board\sac.bit` and
+> `board\sac.hwh` back.
 
 **C2. Prepare the SD card** (skip if your card already boots PYNQ).
 Download the PYNQ-Z2 image from [pynq.io/boards](https://www.pynq.io/boards.html), write it to a microSD card
@@ -77,37 +95,55 @@ Download the PYNQ-Z2 image from [pynq.io/boards](https://www.pynq.io/boards.html
 - Connect an **Ethernet cable** from the board straight to your PC.
 - Power on and wait about a minute. When Linux has booted, LD0-LD3 flash.
 
-**C4. Give your PC an address on the board's network.**
-Windows 11: **Settings → Network & internet → Ethernet → IP assignment → Edit → Manual**, turn on IPv4, then
-IP address `192.168.2.1`, subnet mask `255.255.255.0`, leave the gateway empty, **Save**.
-Check it: in Command Prompt run `ping 192.168.2.99`. You should get replies.
-(If you connect the board to a router instead, use `pynq` or the address your router shows in place of 192.168.2.99.)
-
-**C5. Copy the files to the board.**
-In File Explorer, type `\\192.168.2.99\xilinx` in the address bar (user `xilinx`, password `xilinx`).
-Create a folder named `sac` and copy everything from `C:\sac\board` into it:
-`sac_server.py`, `run_server.sh`, `index.html`, `sac.bit`, `sac.hwh`.
-
-**C6. Start the bridge on the board.**
-Open `http://192.168.2.99:9090` in your browser (Jupyter, password `xilinx`). Open a **Terminal**
-(File → New → Terminal) and run:
+**C4. Give your PC an address on the board's network.** Open Command Prompt **as Administrator**
+(Start, type `cmd`, right-click, Run as administrator):
 ```
-cd /home/xilinx/sac
-sudo bash run_server.sh
+netsh interface show interface
+netsh interface ipv4 set address name="Ethernet" static 192.168.2.1 255.255.255.0
+ping 192.168.2.99
 ```
-(sudo password `xilinx`). After a few seconds you should see:
+Use the name the first command shows for your wired adapter if it is not `Ethernet`. You should get replies
+from 192.168.2.99. (To undo this later: `netsh interface ipv4 set address name="Ethernet" dhcp`.)
+
+The remaining steps work in a normal Command Prompt.
+
+**C5 + C6 + C7 in one go (recommended):**
+```
+cd /d C:\sac
+deploy_to_board.bat
+```
+It copies the five files to `/home/xilinx/sac` on the board, opens the dashboard in your browser and starts
+the bridge. Answer `yes` the first time SSH asks about the board's key, and type the password `xilinx`
+each time it is asked (two or three times). Then go to C7 and click Connect.
+
+Or do the same steps by hand:
+
+**C5. Copy the files to the board** (password `xilinx`):
+```
+ssh xilinx@192.168.2.99 "mkdir -p /home/xilinx/sac"
+scp C:\sac\board\sac_server.py C:\sac\board\run_server.sh C:\sac\board\index.html C:\sac\board\sac.bit C:\sac\board\sac.hwh xilinx@192.168.2.99:/home/xilinx/sac/
+```
+
+**C6. Start the bridge on the board** (password `xilinx` for SSH, then again for sudo):
+```
+ssh -t xilinx@192.168.2.99 "cd /home/xilinx/sac && sudo bash run_server.sh"
+```
+After a few seconds you should see:
 ```
 Smart access controller bridge
   hardware : PYNQ-Z2 xc7z020, AXI @ 0x43C00000, bitstream sac.bit
   design   : 0x5AC20261  unlock 5000 ms, lockout 15000 ms, temp code 60000 ms
   serving  : http://0.0.0.0:8765
 ```
-Leave this terminal open. The FPGA is now programmed and LD4 breathes white.
+Leave this window open: the FPGA is now programmed and LD4 breathes white. Ctrl+C stops it.
 
-**C7. Open the dashboard on your PC.**
-Double-click `C:\sac\open_dashboard.bat`, check the address box says `192.168.2.99:8765`, click **Connect**.
-The badge at the top turns green: **LIVE FPGA · PYNQ-Z2**.
-If the browser cannot connect from the local file, open `http://192.168.2.99:8765` instead: the board serves the same page.
+**C7. Open the dashboard** from a second Command Prompt window:
+```
+start "" C:\sac\dashboard\index.html
+```
+Check the address box says `192.168.2.99:8765` and click **Connect**. The badge at the top turns green:
+**LIVE FPGA · PYNQ-Z2**. If the browser cannot connect from the local file, run
+`start http://192.168.2.99:8765` instead: the board serves the same page.
 
 **C8. Check that the board and the dashboard are linked.**
 - Press BTN1 on the board: the button lights up on the dashboard's board picture, the event log shows `BOARD`, and a pulse appears in the logic analyzer.
@@ -127,17 +163,22 @@ If the browser cannot connect from the local file, open `http://192.168.2.99:876
 
 ## Stopping
 
-Press Ctrl+C in the board terminal. Before switching the board off, run `sudo shutdown -h now` and wait for the LEDs to stop.
+Press Ctrl+C in the window running the bridge. Before switching the board off, run
+`ssh -t xilinx@192.168.2.99 "sudo shutdown -h now"` and wait for the LEDs to stop.
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
 | `ping 192.168.2.99` fails | Check the cable and the static IP from C4. Wait a full minute after power-on. |
+| `ssh` or `scp` is not recognized | Settings > System > Optional features > add **OpenSSH Client**. |
+| SSH says the host key changed (new SD image) | Run `ssh-keygen -R 192.168.2.99` and try again. |
+| `build_overlay.bat` cannot find Vivado | Run it as `set VIVADO_BAT=<path to vivado.bat>` then `vivado\build_overlay.bat`. |
 | `Wrong design ID` | `sac.bit` and `sac.hwh` are missing, old, or from the standalone build. Re-copy them from `C:\sac\board`. |
 | `Overlay() failed ... loading the bitstream directly` | The PYNQ image is older than Vivado 2026.1. The script falls back on its own; carry on. |
 | `run_server.sh: $'\r': command not found` | The file got Windows line endings. On the board run `sed -i 's/\r$//' run_server.sh`. |
-| Dashboard says NO LINK | Is the board terminal still running? Try `http://192.168.2.99:8765/api/state` in the browser. |
+| Dashboard says NO LINK | Is the bridge window still running? Try `start http://192.168.2.99:8765/api/state`. |
+| `BUILD FAILED` | Look for the first `ERROR:` line in `C:\sac\vivado\build_overlay.log` and send it over. |
 | Vivado: program blocked | Smart App Control. Build on another PC. |
 | Vivado: path too long | Clone to `C:\sac` as in Part A. |
 

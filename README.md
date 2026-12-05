@@ -9,6 +9,13 @@ It runs on the **PYNQ-Z2** (Zynq XC7Z020) using only the board's buttons, switch
 
 **How to run it on the board: [docs/RUN_ON_PYNQ.md](docs/RUN_ON_PYNQ.md)**
 
+Quick version, all from Command Prompt in `C:\sac` (board booted from the PYNQ SD card, Ethernet cable to the PC,
+PC set to 192.168.2.1):
+```
+vivado\build_overlay.bat      & rem Vivado in batch mode -> board\sac.bit + board\sac.hwh
+deploy_to_board.bat           & rem copies them to the board, opens the dashboard, starts the bridge
+```
+
 ![Dashboard](docs/dashboard_rtl_sim.png)
 *(screenshot taken against the RTL simulation; on the board the badge reads LIVE FPGA)*
 
@@ -50,11 +57,12 @@ Demo timings: unlock 5 s, lockout 15 s after 3 failures, temp code 60 s.
 | `rtl/` | Verilog. The original keypad design plus the board files (`sac_board_core`, `sac_pynq_top`, `sac_overlay_top`, `button_keypad`, `btn_conditioner`, `status_display`, `rgb_pwm`, `pulse_stretch`) |
 | `tb/` | 12 self-checking testbenches; `sh run_all.sh` runs them in Icarus Verilog |
 | `constraints/` | PYNQ-Z2 pin files for the two builds |
-| `vivado/` | `build_standalone.tcl` (no processor) and `build_overlay.tcl` (block design for the dashboard) |
+| `vivado/` | `build_standalone.tcl` (no processor) and `build_overlay.tcl` (block design for the dashboard), each with a `.bat` that runs Vivado in batch mode from Command Prompt |
 | `board/` | `sac_server.py` + `run_server.sh`, copied to the board with `sac.bit` and `sac.hwh` |
 | `dashboard/` | the PC dashboard (one HTML file, no install) |
 | `sim_bridge/` | runs the RTL in Icarus behind the same server for development (`sac_server.py --sim`) |
 | `docs/` | run guide, original keypad design notes |
+| `deploy_to_board.bat` | copies the bridge and bitstream to the board over SSH, opens the dashboard and starts the bridge |
 
 ## Verification
 
