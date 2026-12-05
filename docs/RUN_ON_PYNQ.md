@@ -150,6 +150,9 @@ Check the address box says `192.168.2.99:8765` and click **Connect**. The badge 
 - Click keys on the dashboard keypad: the real LEDs react and the log shows `PC`.
 - Flip SW1: the dashboard shows the tamper alarm and plays a siren.
 
+For a full test of every feature, with the expected result on the board and on the dashboard for each
+step, use [TEST_CHECKLIST.md](TEST_CHECKLIST.md).
+
 ## Part D: demo for the evaluators (about 5 minutes)
 
 1. Show the green **LIVE FPGA** badge and the **Hardware proof** card: design ID read from the FPGA, FPGA uptime, Zynq die temperature, raw registers changing.

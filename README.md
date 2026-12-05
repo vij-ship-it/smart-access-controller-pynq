@@ -7,7 +7,7 @@ single-use temporary codes (typed or PRBS-generated), tamper detection and a sil
 It runs on the **PYNQ-Z2** (Zynq XC7Z020) using only the board's buttons, switches and LEDs, and a
 **live PC dashboard** watches and drives the FPGA over Ethernet.
 
-**How to run it on the board: [docs/RUN_ON_PYNQ.md](docs/RUN_ON_PYNQ.md)**
+**How to run it on the board: [docs/RUN_ON_PYNQ.md](docs/RUN_ON_PYNQ.md)** · **How to test it: [docs/TEST_CHECKLIST.md](docs/TEST_CHECKLIST.md)**
 
 Quick version, all from Command Prompt in `C:\sac` (board booted from the PYNQ SD card, Ethernet cable to the PC,
 PC set to 192.168.2.1):
