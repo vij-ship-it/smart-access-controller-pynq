@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Access Controller · PYNQ-Z2 live dashboard</title>
+<style>
+:root{
+  --bg:#0a0f1d; --card:#111a2e; --card2:#0e1628; --line:#1f2b47; --line2:#2a3a5e;
+  --ink:#e6edf7; --mute:#8b9ab8; --dim:#5d6b88;
+  --cyan:#38bdf8; --green:#22c55e; --red:#ef4444; --amber:#f59e0b; --mag:#d946ef; --violet:#a78bfa; --blue:#3b82f6;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0f1830,#0a0f1d);position:sticky;top:0;z-index:45;flex-wrap:wrap}
+.brand{display:flex;flex-direction:column}
+.brand b{font-size:17px;letter-spacing:.06em}
+.brand span{color:var(--mute);font-size:12px}
+.grow{flex:1}
+.conn{display:flex;gap:8px;align-items:center}
+.conn input{background:var(--card2);border:1px solid var(--line2);color:var(--ink);border-radius:8px;padding:7px 10px;width:190px;font-family:var(--mono)}
+.btn{background:#18233d;border:1px solid var(--line2);border-radius:8px;padding:7px 12px}
+.btn:hover{border-color:var(--cyan)}
+.btn.primary{background:#0c4a6e;border-color:#0ea5e9}
+.btn.danger{background:#450a0a;border-color:#b91c1c}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.badge{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:6px 12px;font-weight:600;font-size:12px;letter-spacing:.04em;border:1px solid var(--line2);background:var(--card2)}
+.badge .dot{width:9px;height:9px;border-radius:50%;background:var(--dim)}
+.badge.live{border-color:#15803d;background:#052e16;color:#bbf7d0}
+.badge.live .dot{background:var(--green);box-shadow:0 0 10px var(--green);animation:pulse 1.2s infinite}
+.badge.sim{border-color:#b45309;background:#431407;color:#fed7aa}
+.badge.sim .dot{background:var(--amber)}
+.badge.off{color:var(--mute)}
+@keyframes pulse{50%{opacity:.35}}
+.stat{color:var(--mute);font-size:12px;font-family:var(--mono)}
+main{display:grid;grid-template-columns:minmax(300px,360px) minmax(460px,1fr) minmax(300px,380px);gap:14px;padding:14px 20px 30px}
+@media (max-width:1300px){main{grid-template-columns:1fr 1fr}}
+@media (max-width:860px){main{grid-template-columns:1fr}}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.wide{grid-column:1/-1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0}
+.card h2{margin:0 0 10px;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);font-weight:700;display:flex;align-items:center;gap:8px}
+.card h2 .tag{margin-left:auto;font-size:10.5px;letter-spacing:.06em;color:var(--dim);text-transform:none;font-weight:500}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:1100px){.row2{grid-template-columns:1fr}}
+
+/* door */
+.door-wrap{display:flex;gap:14px;align-items:center}
+#doorStatus{font-size:22px;font-weight:800;letter-spacing:.03em}
+#doorSub{color:var(--mute);font-size:13px;margin-top:2px;min-height:18px}
+.ring-wrap{position:relative;width:96px;height:96px;flex:none}
+.ring-wrap .lbl{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--mono)}
+.ring-wrap .lbl b{font-size:18px}
+.ring-wrap .lbl span{font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em}
+
+/* keypad */
+.dots{display:flex;gap:12px;justify-content:center;margin:4px 0 12px}
+.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--line2);transition:.15s}
+.dots i.on{background:var(--cyan);border-color:var(--cyan);box-shadow:0 0 12px var(--cyan)}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.key{background:linear-gradient(180deg,#1b2848,#141f39);border:1px solid var(--line2);border-radius:10px;padding:12px 0;font-size:20px;font-weight:700;font-family:var(--mono);transition:transform .06s}
+.key:active,.key.flash{transform:scale(.95);border-color:var(--cyan);box-shadow:0 0 0 2px #0ea5e955}
+.key.fn{font-size:14px}
+.keys2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.menu{margin-top:12px;border-top:1px dashed var(--line2);padding-top:10px;font-size:12.5px;color:var(--mute)}
+.menu .opt{display:flex;justify-content:space-between;padding:2px 6px;border-radius:6px}
+.menu .opt.sel{background:#1e293b;color:var(--ink)}
+
+/* board twin */
+#board{width:100%;height:auto;display:block}
+#board .pressable{cursor:pointer}
+#board .pressable:hover .cap{stroke:#7dd3fc}
+.counts{display:flex;gap:18px;justify-content:center;font-size:12px;color:var(--mute);margin-top:6px;font-family:var(--mono)}
+.counts b{color:var(--ink)}
+.simstrip{display:none;margin-top:10px;padding:8px;border:1px dashed #b45309;border-radius:10px;font-size:12px;color:#fed7aa;gap:6px;flex-wrap:wrap;align-items:center}
+.simstrip.show{display:flex}
+.simstrip .btn{padding:4px 8px;font-size:12px}
+.simstrip .btn.on{background:#78350f}
+
+/* fsm */
+#fsm{width:100%;height:auto;display:block}
+.fsm-node rect{fill:#0e1628;stroke:#33476f;stroke-width:1.5;transition:fill .15s, stroke .15s}
+.fsm-node text{fill:#cbd5e1;font-size:13px;font-weight:600;text-anchor:middle;font-family:system-ui}
+.fsm-node .code{fill:#64748b;font-size:10.5px;font-weight:500;font-family:var(--mono)}
+.fsm-node.cur rect{fill:#0c4a6e;stroke:#38bdf8;stroke-width:2.5;filter:url(#glow)}
+.fsm-node.cur text{fill:#fff}
+.fsm-edge{fill:none;stroke:#2c3b5c;stroke-width:1.4}
+.fsm-edge.hot{stroke:#38bdf8;stroke-width:2.6;stroke-dasharray:7 5;animation:dash .6s linear infinite}
+.fsm-lbl{fill:#64748b;font-size:10.5px;font-family:var(--mono)}
+@keyframes dash{to{stroke-dashoffset:-24}}
+
+/* status */
+.gauge{display:flex;gap:6px;margin:6px 0 2px}
+.gauge i{flex:1;height:12px;border-radius:4px;background:#1e293b}
+.gauge i.on{background:var(--amber)}
+.gauge.lock i.on{background:var(--red)}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.slot{border:1px solid var(--line2);border-radius:8px;padding:6px;text-align:center;font-size:12px;color:var(--mute)}
+.slot.on{border-color:#15803d;color:#bbf7d0;background:#052e16}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}
+.kv span{color:var(--mute)}
+.kv b{font-family:var(--mono);font-weight:600;text-align:right}
+.sec{margin-top:12px}
+.sec .t{font-size:12px;color:var(--mute);display:flex;justify-content:space-between}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:.04em}
+.pill.ok{background:#052e16;color:#86efac}
+.pill.bad{background:#450a0a;color:#fca5a5}
+.pill.warn{background:#422006;color:#fcd34d}
+.pill.idle{background:#1e293b;color:#94a3b8}
+.bar{height:6px;border-radius:3px;background:#1e293b;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:var(--cyan);width:0;transition:width .2s linear}
+.tempcode{font-family:var(--mono);font-size:22px;letter-spacing:.3em;font-weight:700}
+
+/* regs */
+table.regs{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11.5px;margin-top:8px}
+table.regs td{padding:2px 4px;border-bottom:1px solid #18233d}
+table.regs td:last-child{text-align:right;color:#cbd5e1}
+table.regs tr.chg td:last-child{color:var(--cyan);text-shadow:0 0 8px #38bdf8}
+table.regs td:first-child{color:var(--dim)}
+
+/* analyzer */
+.la-tools{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.la-tools .seg button{background:#141f39;border:1px solid var(--line2);padding:5px 10px;font-size:12px}
+.la-tools .seg button:first-child{border-radius:8px 0 0 8px}
+.la-tools .seg button:last-child{border-radius:0 8px 8px 0}
+.la-tools .seg button.on{background:#0c4a6e;border-color:#0ea5e9}
+#la{width:100%;height:330px;display:block;background:#070c18;border-radius:10px;border:1px solid var(--line)}
+
+/* log */
+#log{height:300px;overflow:auto;font-size:12.5px;border-radius:10px;background:#0b1222;border:1px solid var(--line)}
+#log .e{display:grid;grid-template-columns:86px 70px 1fr;gap:8px;padding:5px 10px;border-bottom:1px solid #151f36}
+#log .e .tm{font-family:var(--mono);color:var(--dim)}
+#log .e .src{font-size:10.5px;font-weight:700;letter-spacing:.06em;border-radius:5px;padding:1px 6px;text-align:center;height:fit-content}
+#log .src.board{background:#083344;color:#67e8f9}
+#log .src.pc{background:#2e1065;color:#c4b5fd}
+#log .src.fpga{background:#1e293b;color:#94a3b8}
+#log .e.good .msg{color:#86efac}
+#log .e.bad .msg{color:#fca5a5}
+#log .e.warn .msg{color:#fcd34d}
+#log .e.new{animation:flashrow 1s}
+@keyframes flashrow{from{background:#12305a}}
+
+/* attack lab */
+.lab{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:700px){.lab{grid-template-columns:1fr}}
+.lab .box{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.lab h3{margin:0 0 6px;font-size:14px}
+.lab p{margin:0 0 8px;color:var(--mute);font-size:12.5px}
+.tried{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;max-height:70px;overflow:auto}
+.tried span{font-family:var(--mono);font-size:11.5px;padding:2px 6px;border-radius:5px;background:#3f0d0d;color:#fca5a5}
+.big{font-size:26px;font-weight:800;font-family:var(--mono)}
+.result{margin-top:8px;font-size:13px;min-height:38px}
+input[type=range]{width:100%}
+select,.inp{background:var(--card2);border:1px solid var(--line2);color:var(--ink);border-radius:8px;padding:6px 8px;font:inherit}
+.form{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;font-size:13px}
+.form .full{grid-column:1/-1}
+
+/* alerts */
+#toast{position:fixed;left:50%;top:76px;transform:translateX(-50%) translateY(-20px);opacity:0;pointer-events:none;transition:.3s;z-index:50;
+  background:#450a0a;border:2px solid #ef4444;border-radius:14px;padding:14px 20px;box-shadow:0 10px 40px #000a;max-width:620px;display:flex;gap:14px;align-items:center}
+#toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
+#toast b{font-size:16px;color:#fecaca}
+#toast p{margin:2px 0 0;color:#fca5a5;font-size:13px}
+.alarmflash{animation:af .5s infinite alternate}
+@keyframes af{to{box-shadow:inset 0 0 0 3px #ef4444}}
+#disc{position:fixed;inset:0;background:#0a0f1dcc;display:flex;align-items:center;justify-content:center;z-index:40;backdrop-filter:blur(3px)}
+#disc .panel{background:var(--card);border:1px solid var(--line2);border-radius:16px;padding:24px 28px;max-width:520px}
+#disc h3{margin:0 0 6px}
+#disc p{color:var(--mute);margin:6px 0}
+#disc code{font-family:var(--mono);background:#0e1628;padding:1px 6px;border-radius:5px;color:#7dd3fc}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>SMART ACCESS CONTROLLER</b><span>EC234AI PBL · live view of the FPGA on the PYNQ-Z2</span></div>
+  <span id="srcBadge" class="badge off"><span class="dot"></span><span id="srcText">NOT CONNECTED</span></span>
+  <span class="stat" id="linkStat"></span>
+  <div class="grow"></div>
+  <div class="conn">
+    <input id="host" spellcheck="false" title="Board address (PYNQ default over a direct cable: 192.168.2.99)">
+    <button class="btn primary" id="connectBtn">Connect</button>
+    <button class="btn" id="muteBtn" title="Sound on/off">🔊</button>
+  </div>
+</header>
+
+<main>
+  <!-- ======================= left column ======================= -->
+  <div class="col">
+    <section class="card" id="doorCard">
+      <h2>Door <span class="tag">relay output of the FSM</span></h2>
+      <div class="door-wrap">
+        <svg width="92" height="120" viewBox="0 0 92 120" aria-label="door">
+          <rect x="6" y="6" width="80" height="110" rx="4" fill="#0b1222" stroke="#33476f" stroke-width="3"/>
+          <g id="doorPanel" style="transform-origin:10px 60px;transition:transform .6s cubic-bezier(.3,.7,.3,1)">
+            <rect x="10" y="10" width="72" height="102" rx="3" fill="#1d2b4d" stroke="#3b5384"/>
+            <rect x="18" y="20" width="56" height="36" rx="3" fill="none" stroke="#2c4170"/>
+            <rect x="18" y="64" width="56" height="38" rx="3" fill="none" stroke="#2c4170"/>
+            <circle cx="70" cy="62" r="4" fill="#cbd5e1"/>
+          </g>
+          <g id="lockIcon" transform="translate(34,44)">
+            <rect x="0" y="12" width="24" height="18" rx="3" fill="#ef4444"/>
+            <path id="shackle" d="M5 12 V7 a7 7 0 0 1 14 0 V12" fill="none" stroke="#ef4444" stroke-width="3.5"/>
+          </g>
+        </svg>
+        <div style="flex:1;min-width:0">
+          <div id="doorStatus">—</div>
+          <div id="doorSub">Connect to the board to begin</div>
+        </div>
+        <div class="ring-wrap">
+          <svg width="96" height="96" viewBox="0 0 96 96">
+            <circle cx="48" cy="48" r="40" fill="none" stroke="#1e293b" stroke-width="8"/>
+            <circle id="ring" cx="48" cy="48" r="40" fill="none" stroke="#38bdf8" stroke-width="8" stroke-linecap="round"
+              stroke-dasharray="251.3" stroke-dashoffset="251.3" transform="rotate(-90 48 48)"/>
+          </svg>
+          <div class="lbl"><b id="ringVal">–</b><span id="ringLbl"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Keypad <span class="tag">keys enter the FPGA over AXI</span></h2>
+      <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+      <div class="keys" id="keypad"></div>
+      <div class="keys2">
+        <button class="key fn" data-k="12">ADMIN (A)</button>
+        <button class="key fn" data-k="13">EXIT (D)</button>
+      </div>
+      <div class="menu" id="adminMenu">
+        <div style="margin-bottom:4px">In admin mode: type a command digit, then <b>#</b></div>
+        <div class="opt" data-op="0"><span>1 – 4</span><span>add / overwrite user 1–4</span></div>
+        <div class="opt" data-op="1"><span>5 – 8</span><span>delete user 1–4</span></div>
+        <div class="opt" data-op="2"><span>9</span><span>temporary code (# alone = random)</span></div>
+        <div class="opt" data-op="3"><span>0</span><span>change admin code</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Admin console <span class="tag">sends the key sequence for you</span></h2>
+      <div class="form">
+        <label for="admCode">Admin code</label><input class="inp" id="admCode" value="1234" maxlength="4" inputmode="numeric">
+        <label for="admAct">Action</label>
+        <select id="admAct">
+          <option value="add1">Add user 1</option><option value="add2">Add user 2</option>
+          <option value="add3">Add user 3</option><option value="add4">Add user 4</option>
+          <option value="del1">Delete user 1</option><option value="del2">Delete user 2</option>
+          <option value="del3">Delete user 3</option><option value="del4">Delete user 4</option>
+          <option value="temp">Temporary code (typed)</option>
+          <option value="rand">Temporary code (random, from PRBS)</option>
+          <option value="admin">Change admin code</option>
+        </select>
+        <label for="admNew">New code</label><input class="inp" id="admNew" placeholder="4 digits" maxlength="4" inputmode="numeric">
+        <button class="btn primary full" id="admRun">Run on the FPGA</button>
+        <div class="full stat" id="admMsg"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ======================= centre column ======================= -->
+  <div class="col">
+    <section class="card">
+      <h2>Live PYNQ-Z2 <span class="tag">mirrors the real LEDs, buttons and switches · click to press</span></h2>
+      <svg id="board" viewBox="0 0 620 330" role="img" aria-label="PYNQ-Z2 board">
+        <defs>
+          <filter id="ledglow" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="5"/></filter>
+          <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          <linearGradient id="pcb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14532d"/><stop offset="1" stop-color="#0f3d22"/></linearGradient>
+          <linearGradient id="chipg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#27272a"/><stop offset="1" stop-color="#111113"/></linearGradient>
+        </defs>
+        <rect x="6" y="6" width="608" height="318" rx="16" fill="url(#pcb)" stroke="#166534" stroke-width="2"/>
+        <g fill="#0a0a0a" stroke="#3f3f46">
+          <rect x="20" y="0" width="70" height="44" rx="3"/><rect x="104" y="0" width="54" height="30" rx="3"/>
+          <rect x="172" y="0" width="54" height="30" rx="3"/><rect x="520" y="0" width="34" height="22" rx="3"/>
+        </g>
+        <g fill="#86efac" font-size="9.5" font-family="system-ui" opacity=".8">
+          <text x="30" y="56">ETHERNET</text><text x="108" y="42">HDMI IN</text><text x="172" y="42">HDMI OUT</text><text x="520" y="34">USB</text>
+          <text x="22" y="312" font-size="12" font-weight="700" opacity=".9">PYNQ-Z2</text>
+        </g>
+        <g fill="#0a0a0a">
+          <rect x="250" y="16" width="250" height="12" rx="2"/><rect x="250" y="34" width="250" height="12" rx="2"/>
+        </g>
+        <g id="pins" fill="#b45309"></g>
+        <rect x="40" y="96" width="120" height="120" rx="6" fill="url(#chipg)" stroke="#52525b"/>
+        <text x="100" y="146" fill="#d4d4d8" font-size="13" font-weight="700" text-anchor="middle" font-family="system-ui">ZYNQ-7000</text>
+        <text x="100" y="164" fill="#a1a1aa" font-size="11" text-anchor="middle" font-family="var(--mono)">XC7Z020</text>
+        <text x="100" y="182" fill="#71717a" font-size="9.5" text-anchor="middle" font-family="system-ui">FPGA + 2× ARM A9</text>
+        <circle id="chipAct" cx="148" cy="108" r="4" fill="#22c55e" opacity=".2"/>
+        <rect x="190" y="110" width="66" height="40" rx="3" fill="#18181b" stroke="#3f3f46"/>
+        <text x="223" y="134" fill="#71717a" font-size="9" text-anchor="middle" font-family="system-ui">DDR3</text>
+        <rect x="290" y="96" width="44" height="60" rx="4" fill="#0a0a0a" stroke="#3f3f46"/>
+        <text x="312" y="170" fill="#86efac" font-size="9" text-anchor="middle" opacity=".7" font-family="system-ui">microSD</text>
+        <g fill="#86efac" font-size="9" font-family="system-ui" opacity=".75"><text x="560" y="96">PMOD A</text><text x="560" y="150">PMOD B</text></g>
+        <g fill="#0a0a0a"><rect x="560" y="102" width="40" height="22" rx="2"/><rect x="560" y="156" width="40" height="22" rx="2"/></g>
+
+        <!-- user I/O (positions only roughly follow the real board) -->
+        <g font-family="system-ui" font-size="10" fill="#bbf7d0">
+          <text x="386" y="222" text-anchor="middle">LD4</text><text x="426" y="222" text-anchor="middle">LD5</text>
+          <text x="470" y="222" text-anchor="middle">LD3</text><text x="500" y="222" text-anchor="middle">LD2</text>
+          <text x="530" y="222" text-anchor="middle">LD1</text><text x="560" y="222" text-anchor="middle">LD0</text>
+        </g>
+        <g id="rgb4"><circle class="glow" cx="386" cy="200" r="13" fill="#000" opacity="0" filter="url(#ledglow)"/><rect class="body" x="378" y="192" width="16" height="16" rx="3" fill="#4b5563"/></g>
+        <g id="rgb5"><circle class="glow" cx="426" cy="200" r="13" fill="#000" opacity="0" filter="url(#ledglow)"/><rect class="body" x="418" y="192" width="16" height="16" rx="3" fill="#4b5563"/></g>
+        <g id="leds"></g>
+        <g id="btns"></g>
+        <g id="sws"></g>
+        <g font-family="system-ui" font-size="10" fill="#86efac" opacity=".85">
+          <text x="250" y="316" text-anchor="middle">SW1 = enclosure lid</text>
+          <text x="470" y="316" text-anchor="middle">BTN3  BTN2  BTN1  BTN0</text>
+        </g>
+        <text id="resetNote" x="310" y="70" fill="#fca5a5" font-size="13" font-weight="700" text-anchor="middle" opacity="0">CORE IN RESET (BTN0 held)</text>
+      </svg>
+      <div class="counts"><span>pressed on the board: <b id="cntBoard">0</b></span><span>pressed on the dashboard: <b id="cntPc">0</b></span><span>LD0–3: <b id="ledVal">0000</b></span></div>
+      <div class="simstrip" id="simstrip">
+        <b>RTL simulation only:</b> physical inputs →
+        <button class="btn" data-sim="0">BTN0</button><button class="btn" data-sim="1">BTN1</button>
+        <button class="btn" data-sim="2">BTN2</button><button class="btn" data-sim="3">BTN3</button>
+        <button class="btn" data-simsw="4">SW0</button><button class="btn" data-simsw="5">SW1</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Controller FSM <span class="tag">access_fsm.v · Moore, 9 states · replayed from hardware events</span></h2>
+      <svg id="fsm" viewBox="0 0 600 340" role="img" aria-label="state diagram"></svg>
+      <div class="stat" id="fsmStat" style="text-align:center"></div>
+    </section>
+  </div>
+
+  <!-- ======================= right column ======================= -->
+  <div class="col">
+    <section class="card" id="secCard">
+      <h2>Security status</h2>
+      <div class="sec" style="margin-top:0">
+        <div class="t"><span>Failed attempts</span><span id="failTxt">0 of 3</span></div>
+        <div class="gauge" id="gauge"><i></i><i></i><i></i></div>
+      </div>
+      <div class="sec">
+        <div class="t"><span>User slots (programmable credentials)</span></div>
+        <div class="slots" id="slots"></div>
+      </div>
+      <div class="sec">
+        <div class="t"><span>Temporary code</span><span id="tempState" class="pill idle">NONE</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px">
+          <span class="tempcode" id="tempCode">····</span><span class="stat" id="tempLeft"></span>
+        </div>
+        <div class="bar"><i id="tempBar"></i></div>
+        <div class="stat" id="tempNote" style="margin-top:4px">Shown only while the admin is logged in, as on the board.</div>
+      </div>
+      <div class="sec">
+        <div class="t"><span>Tamper</span><span id="tamperPill" class="pill ok">LID CLOSED</span></div>
+        <div class="t" style="margin-top:6px"><span>Silent duress alarm</span><span id="panicPill" class="pill idle">CLEAR</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Hardware proof <span class="tag">read live from FPGA registers</span></h2>
+      <div class="kv">
+        <span>Design ID register</span><b id="hwId">–</b>
+        <span>FPGA uptime (1 kHz tick)</span><b id="hwUp">–</b>
+        <span>Zynq die temperature</span><b id="hwTemp">–</b>
+        <span>VCCINT</span><b id="hwVcc">–</b>
+        <span>Register polls / s</span><b id="hwPoll">–</b>
+        <span>Events lost (FIFO full)</span><b id="hwLost">–</b>
+        <span>Source</span><b id="hwName" style="font-size:11px;font-weight:500">–</b>
+      </div>
+      <table class="regs" id="regs"></table>
+    </section>
+  </div>
+
+  <!-- ======================= full width ======================= -->
+  <section class="card wide">
+    <h2>Logic analyzer <span class="tag">every edge is timestamped by the FPGA's own 1 kHz counter and logged in a 64-entry hardware FIFO</span></h2>
+    <div class="la-tools">
+      <div class="seg" id="laWin"><button data-w="10">10 s</button><button data-w="30" class="on">30 s</button><button data-w="60">60 s</button></div>
+      <button class="btn" id="laPause">Pause</button>
+      <button class="btn" id="laVcd">Export VCD for GTKWave</button>
+      <span class="stat" id="laStat"></span>
+    </div>
+    <canvas id="la"></canvas>
+  </section>
+
+  <div class="wide row2">
+    <section class="card">
+      <h2>Event log <span class="tag">BOARD = physical press · PC = dashboard · FPGA = hardware decision</span></h2>
+      <div id="log"></div>
+    </section>
+    <section class="card">
+      <h2>Attack lab <span class="tag">test the hardware's defences live</span></h2>
+      <div class="lab">
+        <div class="box">
+          <h3>Brute-force attack</h3>
+          <p>The PC fires random 4-digit codes at the FPGA as fast as it can. The lockout logic in hardware decides how far it gets.</p>
+          <button class="btn danger" id="atkBtn">Launch attack</button>
+          <div class="result" id="atkRes"></div>
+          <div class="tried" id="atkTried"></div>
+        </div>
+        <div class="box">
+          <h3>Tamper glitch injector</h3>
+          <p>Sends a tamper pulse of chosen width into the FPGA. The shift-register filter needs <b id="filtMs">8</b> consecutive 1 ms samples to latch the alarm.</p>
+          <div style="display:flex;justify-content:space-between;font-size:13px"><span>Pulse width</span><b id="glMs" style="font-family:var(--mono)">3 ms</b></div>
+          <input type="range" id="glRange" min="1" max="20" value="3">
+          <button class="btn" id="glBtn">Inject pulse</button>
+          <div class="result" id="glRes"></div>
+        </div>
+        <div class="box">
+          <h3>Duress code</h3>
+          <p>Types <b>* * #</b>. The board shows an ordinary deny; only this dashboard raises the silent alarm.</p>
+          <button class="btn" id="duressBtn">Send * * #</button>
+        </div>
+        <div class="box">
+          <h3>Lid and reset</h3>
+          <p>Hold the lid open from the PC (same as SW1 up), or soft-reset the controller core.</p>
+          <button class="btn" id="lidBtn">Open lid (PC)</button>
+          <button class="btn" id="rstBtn">Soft reset core</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div id="toast"><div style="font-size:30px">🚨</div><div><b>SILENT DURESS ALARM</b><p id="toastTxt"></p></div><button class="btn" id="toastX">Acknowledge</button></div>
+<div id="disc"><div class="panel">
+  <h3>Connect to the PYNQ-Z2</h3>
+  <p>1. Boot the board from its PYNQ SD card and connect the Ethernet cable to this PC.</p>
+  <p>2. On the board run <code>sudo ./run_server.sh</code> (folder <code>/home/xilinx/sac</code>).</p>
+  <p>3. Enter the board address above (default <code>192.168.2.99:8765</code>) and press <b>Connect</b>.</p>
+  <p id="discErr" style="color:#fca5a5"></p>
+</div></div>
+
+<script>
+"use strict";
+// =====================================================================
+// constants and decoding (must match rtl/sac_overlay_top.v)
+// =====================================================================
+const S = ['IDLE','ADMIN_AUTH','CHECK','GRANT','DENY','LOCKOUT','ADMIN','PROG','TAMPER'];
+const KEYL = k => k <= 9 ? String(k) : ({10:'*',11:'#',12:'A',13:'D',14:'DIAL',15:'NEXT'})[k];
+const dec = d => ({state:d&15, granted:(d>>4)&7, fails:(d>>7)&7, relay:(d>>10)&1, alarm:(d>>11)&1,
+  panic:(d>>12)&1, temp:(d>>13)&1, tamper:(d>>14)&1, digits:(d>>15)&7, kv:(d>>18)&1, kpc:(d>>19)&1,
+  key:(d>>20)&15, phase:(d>>24)&1, op:(d>>25)&3, slot:(d>>27)&3, sw0:(d>>29)&1, sw1:(d>>30)&1});
+const decIO = v => ({btn:[0,1,2,3].map(i=>(v>>i)&1), sw:[(v>>4)&1,(v>>5)&1], led:[0,1,2,3].map(i=>(v>>(6+i))&1),
+  slots:[0,1,2,3].map(i=>(v>>(10+i))&1), dial:(v>>14)&15, admin:(v>>18)&1, locked:(v>>19)&1,
+  denyFlash:(v>>20)&1, panicWarn:(v>>21)&1, readout:(v>>22)&1, hostTamper:(v>>23)&1, inReset:(v>>24)&1});
+const WHO = id => ({1:'User 1',2:'User 2',3:'User 3',4:'User 4',5:'temporary code',7:'admin'})[id] || 'unknown';
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const hex8 = v => '0x' + (v>>>0).toString(16).toUpperCase().padStart(8,'0');
+const fmtT = ms => { ms = Math.max(0, ms|0); const s = Math.floor(ms/1000), m = Math.floor(s/60), h = Math.floor(m/60);
+  return (h ? h + ':' : '') + String(m%60).padStart(2,'0') + ':' + String(s%60).padStart(2,'0') + '.' + String(ms%1000).padStart(3,'0'); };
+
+// =====================================================================
+// application state
+// =====================================================================
+const app = { host:'', running:false, connected:false, seq:-1, cfg:null, regs:{}, st:null, io:null,
+  prevSnap:null, prevIO:null, wave:[], recvAt:0, lat:0, source:'', lastTemp:null, attackSeen:null,
+  fsmQ:[], fsmCur:0, fsmPrev:null, laPaused:false, laWin:30, muted:false, simInputs:0, firstData:true };
+
+// =====================================================================
+// sound (Web Audio, from the PC speaker)
+// =====================================================================
+let actx = null, sirenOsc = null;
+function audio(){ if (!actx) { try { actx = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){} } if (actx && actx.state==='suspended') actx.resume(); return actx; }
+function tone(f, dur, type='sine', vol=0.08, when=0){
+  if (app.muted) return; const a = audio(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f;
+  const t = a.currentTime + when; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+const snd = {
+  key(){ tone(1400, .04, 'square', .03); },
+  grant(){ tone(660,.12,'sine',.1); tone(990,.2,'sine',.1,.12); },
+  deny(){ tone(180,.25,'sawtooth',.06); },
+  lock(){ tone(220,.15,'square',.06); tone(160,.3,'square',.06,.16); },
+  duress(){ tone(880,.08,'sine',.07); tone(880,.08,'sine',.07,.15); tone(880,.08,'sine',.07,.3); },
+  siren(on){ const a = audio(); if (!a) return;
+    if (on && !sirenOsc && !app.muted) { const o = a.createOscillator(), l = a.createOscillator(), lg = a.createGain(), g = a.createGain();
+      o.type='sawtooth'; o.frequency.value = 700; l.frequency.value = 2; lg.gain.value = 250; g.gain.value = .035;
+      l.connect(lg).connect(o.frequency); o.connect(g).connect(a.destination); o.start(); l.start(); sirenOsc = [o,l]; }
+    if ((!on || app.muted) && sirenOsc) { sirenOsc.forEach(x=>x.stop()); sirenOsc = null; } }
+};
+
+// =====================================================================
+// networking
+// =====================================================================
+async function api(path, body){
+  const r = await fetch('http://' + app.host + path, body ? {method:'POST', body:JSON.stringify(body), headers:{'Content-Type':'text/plain'}} : {cache:'no-store'});
+  return r.json();
+}
+const cmd = c => api('/api/cmd', c).catch(e => console.warn(e));
+const key = k => { flashKey(k); return cmd({cmd:'key', code:k}); };
+const keys = (codes, gap=70) => cmd({cmd:'keys', codes, gap_ms:gap});
+
+async function pollLoop(){
+  while (app.running) {
+    const t0 = performance.now();
+    try {
+      const j = await api('/api/state?since=' + app.seq);
+      app.lat = performance.now() - t0;
+      onData(j);
+    } catch (e) {
+      onLost(e); await sleep(1000);
+    }
+    await sleep(Math.max(0, 50 - (performance.now() - t0)));
+  }
+}
+
+function connect(){
+  audio();
+  app.host = $('host').value.trim().replace(/^https?:\/\//,'').replace(/\/.*$/,'');
+  localStorage.setItem('sacHost', app.host);
+  app.seq = -1; app.wave = []; app.prevSnap = null; app.prevIO = null; app.firstData = true; $('log').innerHTML = '';
+  if (!app.running) { app.running = true; pollLoop(); }
+}
+
+function onLost(e){
+  if (app.connected) logRow(app.lastUp || 0, 'fpga', 'Link to the board lost. The FPGA keeps running on its own.', 'warn');
+  app.connected = false;
+  $('srcBadge').className = 'badge off'; $('srcText').textContent = 'NO LINK';
+  $('disc').classList.remove('hidden'); $('discErr').textContent = 'Cannot reach ' + app.host + ' (' + (e && e.message || e) + ')';
+}
+
+// =====================================================================
+// incoming data
+// =====================================================================
+function onData(j){
+  if (!j.ok) return;
+  app.connected = true; $('disc').classList.add('hidden');
+  app.cfg = j.cfg; app.source = j.source; app.regs = j.regs; app.recvAt = performance.now();
+  app.st = dec(j.regs.STATUS); app.io = decIO(j.regs.IO); app.lastUp = j.regs.UPTIME;
+  const live = j.source === 'fpga';
+  $('srcBadge').className = 'badge ' + (live ? 'live' : 'sim');
+  $('srcText').textContent = live ? 'LIVE FPGA · PYNQ-Z2' : 'RTL SIMULATION · NOT HARDWARE';
+  $('simstrip').classList.toggle('show', !live);
+  $('linkStat').textContent = `${j.poll_hz} polls/s · ${app.lat.toFixed(0)} ms`;
+  if (app.firstData) { app.firstData = false;
+    logRow(j.regs.UPTIME, 'fpga', `Connected: ${j.name}. Design ID ${j.cfg.design_id}.`, 'good');
+    $('filtMs').textContent = '8';
+    if (!j.events.length) app.wave.push({t:j.regs.UPTIME, d:j.regs.STATUS, s:dec(j.regs.STATUS)});
+  }
+  for (const e of j.events) handleEvent(e);
+  app.seq = j.seq;
+  slotDiff(); attackUpdate(j.attack);
+  if (app.st.state !== undefined && !app.fsmQ.length && app.fsmCur !== app.st.state && !j.events.length) { app.fsmQ.push([app.fsmCur, app.st.state]); }
+  hwPanel(j); render();
+}
+
+function handleEvent(e){
+  const s = dec(e.d), p = app.prevSnap;
+  app.wave.push({t:e.t, d:e.d, s});
+  if (app.wave.length > 6000) app.wave.splice(0, app.wave.length - 6000);
+  if (s.kv) {
+    const k = s.key, pc = s.kpc;
+    let what;
+    if (pc) what = `Dashboard key ${KEYL(k)}`;
+    else what = ({10:'BTN0 pressed: * (clear)',11:'BTN3 pressed: # (enter)',12:'SW0 up: admin login (A)',13:'SW0 down: exit admin (D)',14:'BTN1 pressed: dial'})[k] || `BTN2 pressed: digit ${k} entered`;
+    logRow(e.t, pc ? 'pc' : 'board', what);
+    snd.key();
+    if (!pc) flashTwin(k);
+  }
+  if (p) {
+    if (s.state !== p.state) {
+      app.fsmQ.push([p.state, s.state]);
+      if (app.fsmQ.length > 10) app.fsmQ.splice(0, app.fsmQ.length - 10);
+      let msg = `FSM ${S[p.state]} → ${S[s.state]}`, cls = '';
+      if (s.state === 3) { msg = `ACCESS GRANTED to ${WHO(s.granted)} · door unlocked for ${app.cfg.UNLOCK_MS/1000} s`; cls = 'good'; snd.grant(); }
+      else if (s.state === 4) { msg = `ACCESS DENIED · failure ${Math.min(s.fails+1, app.cfg.max_fail)} of ${app.cfg.max_fail}`; cls = 'bad'; snd.deny(); }
+      else if (s.state === 5) { msg = `LOCKOUT · keypad disabled for ${app.cfg.LOCK_MS/1000} s`; cls = 'bad'; snd.lock(); }
+      else if (s.state === 6 && p.state === 2) { msg = 'Admin authenticated → ADMIN mode'; cls = 'good'; }
+      else if (s.state === 7) { msg = `PROG: credential store written (${['add/overwrite user '+(s.slot+1),'delete user '+(s.slot+1),'temporary code','admin code'][s.op]})`; cls = 'warn'; }
+      else if (s.state === 8) { msg = 'FSM → TAMPER: only the admin code is accepted'; cls = 'bad'; }
+      logRow(e.t, 'fpga', msg, cls);
+    }
+    if (s.alarm !== p.alarm) logRow(e.t, 'fpga', s.alarm ? 'TAMPER ALARM latched (JK flip-flop set)' : 'Tamper alarm cleared by the admin', s.alarm ? 'bad' : 'good');
+    if (s.tamper !== p.tamper) logRow(e.t, 'fpga', s.tamper ? 'Lid open confirmed by the glitch filter' : 'Lid closed', s.tamper ? 'warn' : '');
+    if (s.sw1 !== p.sw1) logRow(e.t, 'board', s.sw1 ? 'SW1 up: lid opened' : 'SW1 down: lid closed', s.sw1 ? 'warn' : '');
+    if (s.panic !== p.panic) { logRow(e.t, 'fpga', s.panic ? 'SILENT DURESS ALARM raised (* * # detected by the Mealy sequence detector)' : 'Duress alarm acknowledged by the admin', s.panic ? 'bad' : 'good'); if (s.panic) duressToast(e.t); }
+    if (s.temp !== p.temp) logRow(e.t, 'fpga', s.temp ? `Temporary code armed for ${app.cfg.TEMP_MS/1000} s` : (s.state === 3 && s.granted === 5 ? 'Temporary code used: now invalid (single use)' : 'Temporary code expired or replaced'), 'warn');
+    if (s.phase !== p.phase && s.phase === 1) logRow(e.t, 'fpga', `Admin command chosen: ${['add/overwrite user '+(s.slot+1),'delete user','temporary code','change admin code'][s.op]}`, '');
+  }
+  app.prevSnap = s;
+}
+
+function slotDiff(){
+  const io = app.io, p = app.prevIO;
+  if (p) for (let i = 0; i < 4; i++) if (io.slots[i] !== p.slots[i])
+    logRow(app.regs.UPTIME, 'fpga', `User slot ${i+1} ${io.slots[i] ? 'programmed' : 'deleted'}`, io.slots[i] ? 'good' : 'warn');
+  if (p && io.inReset !== p.inReset) logRow(app.regs.UPTIME, 'fpga', io.inReset ? 'Controller core held in reset (BTN0 held 3 s)' : 'Controller core restarted: credential store back to defaults', 'warn');
+  app.prevIO = io;
+  if (app.regs.TEMP_CODE) app.lastTemp = app.regs.TEMP_CODE.toString(16).padStart(4,'0');
+}
+
+// =====================================================================
+// event log
+// =====================================================================
+function logRow(t, src, msg, cls=''){
+  const d = document.createElement('div'); d.className = 'e new ' + cls;
+  d.innerHTML = `<span class="tm">${fmtT(t)}</span><span class="src ${src}">${src.toUpperCase()}</span><span class="msg"></span>`;
+  d.querySelector('.msg').textContent = msg;
+  const log = $('log'); log.prepend(d);
+  while (log.children.length > 400) log.lastChild.remove();
+}
+
+// =====================================================================
+// panels
+// =====================================================================
+function uptimeNow(){ return (app.regs.UPTIME || 0) + Math.min(250, performance.now() - app.recvAt); }
+
+function render(){
+  const s = app.st, io = app.io, c = app.cfg, r = app.regs; if (!s) return;
+  // door
+  const open = s.relay === 1;
+  $('doorPanel').style.transform = open ? 'perspective(200px) rotateY(-62deg)' : 'none';
+  $('lockIcon').style.opacity = open ? 0 : 1;
+  let txt, sub, col;
+  if (s.alarm || s.state === 8) { txt = 'TAMPER ALARM'; sub = s.tamper ? 'Lid is open. Close it, then enter the admin code.' : 'Enter the admin code + # to clear.'; col = 'var(--red)'; }
+  else if (io.inReset) { txt = 'RESET'; sub = 'BTN0 is held: controller core in reset'; col = 'var(--amber)'; }
+  else switch (s.state) {
+    case 3: txt = 'ACCESS GRANTED'; sub = 'Welcome, ' + WHO(s.granted); col = 'var(--green)'; break;
+    case 5: txt = 'LOCKED OUT'; sub = `Too many failures. Keypad disabled.`; col = 'var(--red)'; break;
+    case 1: txt = 'ADMIN LOGIN'; sub = 'Enter the admin code, then #'; col = 'var(--mag)'; break;
+    case 6: case 7: txt = 'ADMIN MODE'; sub = s.phase ? 'Type the new code, then # (or # alone for a random temp code)' : 'Choose a command digit, then #'; col = 'var(--mag)'; break;
+    default: txt = io.denyFlash ? 'ACCESS DENIED' : 'LOCKED'; sub = io.denyFlash ? `Wrong code (${s.fails} of ${c.max_fail})` : (s.digits ? `${s.digits} of 4 digits entered` : 'Enter a 4-digit code and press #'); col = io.denyFlash ? 'var(--red)' : 'var(--ink)';
+  }
+  $('doorStatus').textContent = txt; $('doorStatus').style.color = col; $('doorSub').textContent = sub;
+  $('doorCard').classList.toggle('alarmflash', !!(s.alarm || s.state === 8));
+  // ring
+  let frac = 0, val = '–', lbl = '', rc = '#38bdf8';
+  if (s.state === 3) { frac = r.UNLOCK_LEFT / c.UNLOCK_MS; val = (r.UNLOCK_LEFT/1000).toFixed(1); lbl = 'unlocked'; rc = '#22c55e'; }
+  else if (s.state === 5) { frac = r.LOCK_LEFT / c.LOCK_MS; val = Math.ceil(r.LOCK_LEFT/1000) + 's'; lbl = 'lockout'; rc = '#ef4444'; }
+  else if (s.temp) { frac = r.TEMP_LEFT / c.TEMP_MS; val = Math.ceil(r.TEMP_LEFT/1000) + 's'; lbl = 'temp code'; rc = '#22d3ee'; }
+  $('ring').style.strokeDashoffset = (251.3 * (1 - Math.max(0, Math.min(1, frac)))).toFixed(1);
+  $('ring').style.stroke = rc; $('ringVal').textContent = val; $('ringLbl').textContent = lbl;
+  // keypad dots and admin menu
+  [...$('dots').children].forEach((d,i) => d.classList.toggle('on', i < s.digits));
+  const adm = s.state === 6 || s.state === 7;
+  $('adminMenu').style.opacity = adm ? 1 : .45;
+  document.querySelectorAll('#adminMenu .opt').forEach(o => o.classList.toggle('sel', adm && s.phase === 1 && +o.dataset.op === s.op));
+  // security
+  $('failTxt').textContent = s.state === 5 ? 'LOCKED OUT' : `${s.fails} of ${c.max_fail}`;
+  $('gauge').className = 'gauge' + (s.state === 5 ? ' lock' : '');
+  [...$('gauge').children].forEach((g,i) => g.classList.toggle('on', s.state === 5 || i < s.fails));
+  $('slots').innerHTML = io.slots.map((v,i) => `<div class="slot ${v?'on':''}">User ${i+1}<br><b>${v?'IN USE':'empty'}</b></div>`).join('');
+  $('tempState').className = 'pill ' + (s.temp ? 'warn' : 'idle'); $('tempState').textContent = s.temp ? 'ACTIVE · SINGLE USE' : 'NONE';
+  $('tempCode').textContent = r.TEMP_CODE ? r.TEMP_CODE.toString(16).padStart(4,'0') : (s.temp ? '••••' : '····');
+  $('tempLeft').textContent = s.temp ? `expires in ${Math.ceil(r.TEMP_LEFT/1000)} s` : '';
+  $('tempBar').style.width = s.temp ? (100 * r.TEMP_LEFT / c.TEMP_MS).toFixed(1) + '%' : '0';
+  $('tamperPill').className = 'pill ' + (s.alarm ? 'bad' : s.tamper ? 'warn' : 'ok');
+  $('tamperPill').textContent = s.alarm ? (s.tamper ? 'ALARM · LID OPEN' : 'ALARM LATCHED') : (s.tamper ? 'LID OPEN' : 'LID CLOSED');
+  $('panicPill').className = 'pill ' + (s.panic ? 'bad' : 'idle'); $('panicPill').textContent = s.panic ? 'RAISED' : 'CLEAR';
+  $('lidBtn').textContent = io.hostTamper ? 'Close lid (PC)' : 'Open lid (PC)';
+  snd.siren(!!s.alarm);
+  // board twin
+  twin(s, io, r);
+  $('cntBoard').textContent = r.PRESSES & 0xFFFF; $('cntPc').textContent = r.PRESSES >>> 16;
+  $('ledVal').textContent = io.led.slice().reverse().join('');
+}
+
+function hwPanel(j){
+  $('hwId').textContent = j.cfg.design_id;
+  $('hwPoll').textContent = j.poll_hz;
+  $('hwLost').textContent = j.regs.EVT_STAT >>> 16;
+  $('hwTemp').textContent = j.sensors.temp_c != null ? j.sensors.temp_c.toFixed(1) + ' °C' : (j.source === 'sim' ? 'n/a in simulation' : '–');
+  $('hwVcc').textContent = j.sensors.vccint_v != null ? j.sensors.vccint_v.toFixed(3) + ' V' : (j.source === 'sim' ? 'n/a in simulation' : '–');
+  $('hwName').textContent = j.name;
+  const names = ['STATUS','IO','RGB4','RGB5','UPTIME','LOCK_LEFT','TEMP_LEFT','EVT_STAT','PRESSES'];
+  const offs = {STATUS:0x18,IO:0x1C,RGB4:0x20,RGB5:0x24,UPTIME:0x28,LOCK_LEFT:0x30,TEMP_LEFT:0x34,EVT_STAT:0x3C,PRESSES:0x58};
+  const tb = $('regs');
+  if (!tb.rows.length) tb.innerHTML = names.map(n => `<tr data-r="${n}"><td>0x${offs[n].toString(16).toUpperCase().padStart(2,'0')}</td><td>${n}</td><td></td></tr>`).join('');
+  for (const tr of tb.rows) { const n = tr.dataset.r, v = hex8(j.regs[n]); const cell = tr.cells[2];
+    if (cell.textContent !== v && n !== 'UPTIME') { tr.classList.add('chg'); clearTimeout(tr._t); tr._t = setTimeout(() => tr.classList.remove('chg'), 600); }
+    cell.textContent = v; }
+}
+
+// =====================================================================
+// board twin
+// =====================================================================
+function buildTwin(){
+  let p = ''; for (let i = 0; i < 25; i++) { p += `<rect x="${254+i*10}" y="19" width="4" height="4"/><rect x="${254+i*10}" y="37" width="4" height="4"/>`; }
+  $('pins').innerHTML = p;
+  // LEDs LD3..LD0 left to right like the board silkscreen
+  $('leds').innerHTML = [3,2,1,0].map((n,i) => { const x = 470 + i*30;
+    return `<g id="led${n}"><circle class="glow" cx="${x}" cy="200" r="11" fill="#22c55e" opacity="0" filter="url(#ledglow)"/><rect class="body" x="${x-6}" y="194" width="12" height="12" rx="2" fill="#d1fae5" opacity=".35"/></g>`; }).join('');
+  const lab = ['* clear','dial','next','# enter'];
+  $('btns').innerHTML = [3,2,1,0].map((n,i) => { const x = 470 + i*30;
+    return `<g class="pressable" id="btn${n}" data-btn="${n}"><rect x="${x-13}" y="244" width="26" height="26" rx="4" fill="#3f3f46" stroke="#18181b"/>
+      <circle class="cap" cx="${x}" cy="257" r="9" fill="#18181b" stroke="#52525b" stroke-width="2"/>
+      <circle class="ring" cx="${x}" cy="257" r="15" fill="none" stroke="#38bdf8" stroke-width="2.5" opacity="0"/>
+      <text x="${x}" y="290" fill="#d9f99d" font-size="9.5" text-anchor="middle" font-family="system-ui">${lab[n]}</text></g>`; }).join('');
+  const swl = ['SW0 admin','SW1 lid'];
+  $('sws').innerHTML = [1,0].map((n,i) => { const x = 236 + i*44;
+    return `<g class="pressable" id="sw${n}" data-sw="${n}"><rect x="${x-10}" y="236" width="20" height="44" rx="4" fill="#18181b" stroke="#52525b"/>
+      <rect class="knob" x="${x-7}" y="258" width="14" height="18" rx="2" fill="#e4e4e7" style="transition:y .15s"/>
+      <text x="${x}" y="296" fill="#d9f99d" font-size="9.5" text-anchor="middle" font-family="system-ui">${swl[n]}</text>
+      <text class="ovr" x="${x}" y="230" fill="#c4b5fd" font-size="9" text-anchor="middle" font-family="system-ui" opacity="0">PC</text></g>`; }).join('');
+  document.querySelectorAll('#btns .pressable').forEach(g => g.addEventListener('click', () => {
+    const n = +g.dataset.btn; ripple(g); key([10,14,15,11][n]); }));
+  document.querySelectorAll('#sws .pressable').forEach(g => g.addEventListener('click', () => {
+    const n = +g.dataset.sw; ripple(g);
+    if (n === 0) { const s = app.st; key(s && [1,6,7].includes(s.state) ? 13 : 12); }
+    else cmd({cmd:'tamper', on: !(app.io && app.io.hostTamper)});
+  }));
+}
+function ripple(g){ const r = g.querySelector('.ring'); if (!r) return; r.style.transition = 'none'; r.setAttribute('opacity', 1); r.setAttribute('stroke','#a78bfa');
+  setTimeout(() => { r.style.transition = 'opacity .5s'; r.setAttribute('opacity', 0); }, 120); }
+function flashTwin(k){ const n = {10:0,14:1,11:3}[k] ?? (k <= 9 ? 2 : null); if (n == null) return;
+  const r = document.querySelector(`#btn${n} .ring`); if (!r) return; r.style.transition = 'none'; r.setAttribute('stroke','#38bdf8'); r.setAttribute('opacity', 1);
+  setTimeout(() => { r.style.transition = 'opacity .6s'; r.setAttribute('opacity', 0); }, 160); }
+function rgbCss(v){ const r = (v>>16)&255, g = (v>>8)&255, b = v&255, k = 6;
+  return [Math.min(255, r*k), Math.min(255, g*k), Math.min(255, b*k)]; }
+function twin(s, io, r){
+  for (const [id, v] of [['rgb4', r.RGB4], ['rgb5', r.RGB5]]) {
+    const [R,G,B] = rgbCss(v), on = R+G+B > 30, g = document.querySelector(`#${id} .glow`), body = document.querySelector(`#${id} .body`);
+    g.setAttribute('fill', `rgb(${R},${G},${B})`); g.setAttribute('opacity', on ? Math.min(1, (R+G+B)/300 + .25) : 0);
+    body.setAttribute('fill', on ? `rgb(${Math.max(R,60)},${Math.max(G,60)},${Math.max(B,60)})` : '#4b5563');
+  }
+  for (let n = 0; n < 4; n++) { const on = io.led[n];
+    document.querySelector(`#led${n} .glow`).setAttribute('opacity', on ? .95 : 0);
+    const b = document.querySelector(`#led${n} .body`); b.setAttribute('fill', on ? '#4ade80' : '#d1fae5'); b.setAttribute('opacity', on ? 1 : .35); }
+  for (let n = 0; n < 4; n++) { const down = io.btn[n], cap = document.querySelector(`#btn${n} .cap`);
+    cap.setAttribute('fill', down ? '#0ea5e9' : '#18181b'); cap.setAttribute('r', down ? 8 : 9); }
+  for (let n = 0; n < 2; n++) { const up = io.sw[n], g = $('sw' + n);
+    g.querySelector('.knob').setAttribute('y', up ? 240 : 258);
+    g.querySelector('.ovr').setAttribute('opacity', n === 1 && io.hostTamper ? 1 : 0); }
+  $('resetNote').setAttribute('opacity', io.inReset ? 1 : 0);
+  $('chipAct').setAttribute('opacity', (performance.now() / 250 | 0) % 2 ? .9 : .25);
+}
+
+// =====================================================================
+// FSM diagram
+// =====================================================================
+const NODES = { 1:[90,60], 6:[300,60], 7:[510,60], 0:[90,170], 2:[300,170], 3:[510,170], 8:[90,280], 5:[300,280], 4:[510,280] };
+// hand-routed edges: [from, to, path, label, label x, label y, anchor]
+const EDGES = [
+  [0,1,'M78 148 V84','A',66,120,'end'], [1,0,'M102 82 V146','D',112,120,'start'],
+  [0,2,'M150 164 H238','#',194,156,'middle'], [1,2,'M150 70 C 210 70 245 105 262 146','#',222,92,'middle'],
+  [2,3,'M360 170 H448','match',404,162,'middle'], [2,4,'M352 192 L466 256','no match',452,212,'start'],
+  [2,6,'M300 148 V84','admin',310,120,'start'], [6,7,'M360 54 H448','#',404,46,'middle'], [7,6,'M450 66 H362','',0,0,''],
+  [6,0,'M300 38 V18 H18 V170 H28','D (exit)',170,12,'middle'],
+  [3,0,'M530 192 V228 H110 V194','timer',540,214,'start'], [4,0,'M490 258 V228 H110 V194','',0,0,''],
+  [5,0,'M280 258 V228 H110 V194','timer',270,248,'end'], [4,5,'M450 280 H362','3rd fail',404,272,'middle'],
+  [8,2,'M150 272 C 215 272 250 235 270 194','#',222,262,'middle'], [0,8,'M70 192 V256','alarm',62,228,'end'] ];
+function buildFsm(){
+  const W = 60, H = 22;
+  let out = `<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3a4c74"/></marker>
+    <marker id="arh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#38bdf8"/></marker>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+  for (const [a,b,d] of EDGES) out += `<path class="fsm-edge" id="e${a}_${b}" d="${d}" marker-end="url(#ar)"/>`;
+  for (const [a,b,d,l,lx,ly,anc] of EDGES) if (l) out += `<text class="fsm-lbl" x="${lx}" y="${ly}" text-anchor="${anc}">${l}</text>`;
+  for (const [n,[x,y]] of Object.entries(NODES)) out += `<g class="fsm-node" id="n${n}"><rect x="${x-W}" y="${y-H}" width="${2*W}" height="${2*H}" rx="10"/>
+    <text x="${x}" y="${y+1}">${S[n]}</text><text class="code" x="${x}" y="${y+15}">state ${n}</text></g>`;
+  out += `<text class="fsm-lbl" x="300" y="332" text-anchor="middle">a tamper alarm also forces ADMIN_AUTH, GRANT, ADMIN and PROG into TAMPER</text>`;
+  $('fsm').innerHTML = out;
+}
+let fsmHold = 0, fsmCount = 0;
+function fsmTick(){
+  if (performance.now() < fsmHold || !app.fsmQ.length) return;
+  const [a,b] = app.fsmQ.shift(); app.fsmCur = b; fsmCount++;
+  document.querySelectorAll('.fsm-node').forEach(n => n.classList.toggle('cur', n.id === 'n' + b));
+  document.querySelectorAll('.fsm-edge.hot').forEach(e => { e.classList.remove('hot'); e.setAttribute('marker-end','url(#ar)'); });
+  const e = $(`e${a}_${b}`); if (e) { e.classList.add('hot'); e.setAttribute('marker-end','url(#arh)'); }
+  $('fsmStat').textContent = `last transition: ${S[a]} → ${S[b]} · ${fsmCount} transitions seen`;
+  fsmHold = performance.now() + (app.fsmQ.length > 4 ? 120 : 380);
+}
+
+// =====================================================================
+// logic analyzer (canvas)
+// =====================================================================
+const TRACES = [
+  {n:'fsm_state', bus:s=>s.state, fmt:v=>S[v], col:'#38bdf8'},
+  {n:'key press', key:true},
+  {n:'relay (door)', bit:s=>s.relay, col:'#22c55e'},
+  {n:'fail_cnt', bus:s=>s.fails, fmt:v=>String(v), col:'#f59e0b'},
+  {n:'digit_count', bus:s=>s.digits, fmt:v=>String(v), col:'#94a3b8'},
+  {n:'alarm (latched)', bit:s=>s.alarm, col:'#ef4444'},
+  {n:'tamper (filtered)', bit:s=>s.tamper, col:'#fb923c'},
+  {n:'panic (silent)', bit:s=>s.panic, col:'#f43f5e'},
+  {n:'temp code active', bit:s=>s.temp, col:'#22d3ee'},
+  {n:'SW0 admin key', bit:s=>s.sw0, col:'#a3e635'},
+  {n:'SW1 lid', bit:s=>s.sw1, col:'#a3e635'},
+];
+let laFrozenNow = 0;
+function drawLA(){
+  const cv = $('la'), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== w*dpr || cv.height !== h*dpr) { cv.width = w*dpr; cv.height = h*dpr; }
+  const g = cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
+  const L = 130, T = 22, rowH = (h - T - 10) / TRACES.length, W = w - L - 12;
+  const now = app.laPaused ? laFrozenNow : uptimeNow(), win = app.laWin * 1000, t0 = now - win;
+  const X = t => L + (t - t0) / win * W;
+  g.font = '11px ' + getComputedStyle(document.body).fontFamily; g.textBaseline = 'middle';
+  // grid
+  g.strokeStyle = '#141e34'; g.fillStyle = '#5d6b88'; g.lineWidth = 1;
+  const step = app.laWin <= 10 ? 1000 : app.laWin <= 30 ? 5000 : 10000;
+  for (let t = Math.ceil(t0/step)*step; t <= now; t += step) { const x = X(t); g.beginPath(); g.moveTo(x, T-6); g.lineTo(x, h-6); g.stroke();
+    g.fillText(fmtT(t).replace(/\.\d+$/,''), x - 22, 9); }
+  const wave = app.wave; if (!wave.length) { g.fillStyle = '#5d6b88'; g.fillText('waiting for hardware events…', L + 10, h/2); return; }
+  // first index inside the window (keep the one before it for the starting value)
+  let i0 = 0; for (let i = wave.length - 1; i >= 0; i--) if (wave[i].t < t0) { i0 = i; break; }
+  TRACES.forEach((tr, k) => {
+    const y = T + k*rowH, mid = y + rowH/2, hi = y + 4, lo = y + rowH - 4;
+    g.fillStyle = '#8b9ab8'; g.fillText(tr.n, 10, mid);
+    g.strokeStyle = '#121a2e'; g.beginPath(); g.moveTo(L, y + rowH); g.lineTo(w - 12, y + rowH); g.stroke();
+    if (tr.key) {
+      for (let i = i0; i < wave.length; i++) { const e = wave[i]; if (!e.s.kv || e.t < t0) continue; const x = X(e.t);
+        g.strokeStyle = e.s.kpc ? '#a78bfa' : '#22d3ee'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, lo); g.lineTo(x, hi + 4); g.stroke(); g.lineWidth = 1;
+        g.fillStyle = g.strokeStyle; g.fillText(KEYL(e.s.key), x + 3, hi + 5); }
+      return;
+    }
+    // segments
+    const segs = []; let cur = wave[i0], ts = Math.max(t0, cur.t < t0 ? t0 : cur.t);
+    let val = tr.bit ? tr.bit(cur.s) : tr.bus(cur.s);
+    if (cur.t > t0) { ts = cur.t; }
+    for (let i = i0 + 1; i < wave.length; i++) { const e = wave[i], v = tr.bit ? tr.bit(e.s) : tr.bus(e.s);
+      if (v !== val) { segs.push([ts, e.t, val]); ts = e.t; val = v; } }
+    segs.push([ts, now, val]);
+    if (tr.bit) {
+      g.strokeStyle = tr.col; g.lineWidth = 1.6; g.beginPath(); let first = true;
+      for (const [a,b,v] of segs) { const xa = Math.max(L, X(a)), xb = Math.max(xa + (v ? 2 : 0), X(b)), yy = v ? hi : lo;
+        if (first) { g.moveTo(xa, yy); first = false; } else g.lineTo(xa, yy); g.lineTo(xb, yy); }
+      g.stroke(); g.lineWidth = 1;
+      g.fillStyle = tr.col + '22';
+      for (const [a,b,v] of segs) if (v) { const xa = Math.max(L, X(a)); g.fillRect(xa, hi, Math.max(2, X(b) - xa), lo - hi); }
+    } else {
+      for (const [a,b,v] of segs) { const xa = Math.max(L, X(a)), xb = Math.max(xa + 3, X(b));
+        g.strokeStyle = tr.col; g.fillStyle = tr.col + '1f'; g.beginPath();
+        const e = Math.min(4, (xb - xa)/2);
+        g.moveTo(xa, mid); g.lineTo(xa + e, hi); g.lineTo(xb - e, hi); g.lineTo(xb, mid); g.lineTo(xb - e, lo); g.lineTo(xa + e, lo); g.closePath(); g.fill(); g.stroke();
+        const label = tr.fmt(v), tw = g.measureText(label).width;
+        if (xb - xa > tw + 10) { g.fillStyle = '#e6edf7'; g.fillText(label, xa + 6, mid + 1); } }
+    }
+  });
+  // now cursor
+  g.strokeStyle = '#38bdf855'; g.beginPath(); g.moveTo(X(now), T-6); g.lineTo(X(now), h-6); g.stroke();
+  $('laStat').textContent = `${wave.length} hardware events buffered · FPGA time ${fmtT(now)}${app.laPaused ? ' · paused' : ''}`;
+}
+
+function exportVCD(){
+  const ids = {state:'!', key:'"', kv:'#', kpc:'$', relay:'%', fails:'&', digits:"'", alarm:'(', tamper:')', panic:'*', temp:'+', sw0:',', sw1:'-', granted:'.'};
+  const width = {state:4, key:4, fails:3, digits:3, granted:3};
+  const names = {state:'fsm_state', key:'key_code', kv:'key_valid', kpc:'key_from_pc', relay:'relay', fails:'fail_cnt', digits:'digit_count', alarm:'alarm', tamper:'tamper_live', panic:'panic', temp:'temp_active', sw0:'sw0_admin', sw1:'sw1_lid', granted:'granted_id'};
+  let v = `$date ${new Date().toISOString()} $end\n$version Smart access controller dashboard, hardware event log from ${app.source === 'fpga' ? 'PYNQ-Z2 FPGA' : 'RTL simulation'} $end\n`;
+  v += `$comment events with the same FPGA millisecond are spaced 1 us apart to keep their order $end\n$timescale 1us $end\n$scope module sac $end\n`;
+  for (const k in ids) v += `$var wire ${width[k]||1} ${ids[k]} ${names[k]} $end\n`;
+  v += `$upscope $end\n$enddefinitions $end\n`;
+  const bin = (x,n) => 'b' + x.toString(2).padStart(n,'0') + ' ';
+  let last = -1, prev = null;
+  for (const e of app.wave) {
+    let t = e.t * 1000; if (t <= last) t = last + 1; last = t;
+    let out = '';
+    for (const k in ids) { const x = e.s[k]; if (prev && prev[k] === x && k !== 'kv') continue;
+      out += (width[k] ? bin(x, width[k]) + ids[k] : x + ids[k]) + '\n'; }
+    v += `#${t}\n${out}`;
+    if (e.s.kv) { last = t + 1; v += `#${t+1}\n0#\n`; }
+    prev = Object.assign({}, e.s, {kv:0});
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([v], {type:'text/plain'}));
+  a.download = `sac_hardware_${Date.now()}.vcd`; a.click();
+}
+
+// =====================================================================
+// attack lab, admin console, alerts
+// =====================================================================
+function attackUpdate(a){
+  if (!a || a.attempts === undefined) return;
+  $('atkBtn').textContent = a.running ? 'Stop attack' : 'Launch attack';
+  $('atkTried').innerHTML = a.tried.map(c => `<span>${c}</span>`).join('');
+  let html = `<span class="big">${a.attempts}</span> codes tried`;
+  if (a.result === 'locked') {
+    const sec = a.lock_ms / 1000, per = a.max_fail, hours = 10000 / per * sec / 3600;
+    html = `<b style="color:#fca5a5">Hardware LOCKOUT after ${a.locked_after} attempts.</b><br>
+      At ${per} tries per ${sec} s lockout, trying all 10,000 codes would take about <b>${hours.toFixed(1)} hours</b>.`;
+  } else if (a.result === 'cracked') html = `<b style="color:#86efac">Code guessed after ${a.attempts} attempts (very lucky!)</b>`;
+  else if (a.running) html += ' · attack running…';
+  $('atkRes').innerHTML = html;
+}
+
+function flashKey(k){ const b = document.querySelector(`[data-k="${k}"]`); if (b) { b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 120); } }
+
+function duressToast(t){
+  $('toastTxt').textContent = `Code * * # entered at FPGA time ${fmtT(t)}. The door stayed shut and the board showed an ordinary deny. In a real system this would notify security.`;
+  $('toast').classList.add('show'); snd.duress();
+}
+
+function adminRun(){
+  const ac = $('admCode').value.trim(), nc = $('admNew').value.trim(), act = $('admAct').value, msg = $('admMsg');
+  const digits = s => [...s].map(Number);
+  if (!/^\d{4}$/.test(ac)) { msg.textContent = 'Admin code must be 4 digits'; return; }
+  let cmdDigit, needCode = true;
+  if (act.startsWith('add')) cmdDigit = +act[3];
+  else if (act.startsWith('del')) { cmdDigit = 4 + +act[3]; needCode = false; }
+  else if (act === 'temp') cmdDigit = 9;
+  else if (act === 'rand') { cmdDigit = 9; needCode = false; }
+  else cmdDigit = 0;
+  if (needCode && !/^\d{4}$/.test(nc)) { msg.textContent = 'Enter the new 4-digit code'; return; }
+  let seq = [12, ...digits(ac), 11, cmdDigit, 11];
+  if (needCode) seq.push(...digits(nc), 11);
+  else if (act === 'rand') seq.push(11);
+  const st = app.st; if (st && st.state === 6) seq = seq.slice(6);      // already logged in
+  if (act === 'rand') { msg.textContent = 'Generating a random code… the board plays it on LD0–LD3; admin stays logged in for 9 s'; keys(seq); setTimeout(() => key(13), 9000 + seq.length*70); }
+  else { msg.textContent = 'Sent ' + seq.length + ' keys to the FPGA'; keys([...seq, 13]); }
+}
+
+// =====================================================================
+// wiring
+// =====================================================================
+function init(){
+  const kp = $('keypad');
+  for (const k of [1,2,3,4,5,6,7,8,9,10,0,11]) { const b = document.createElement('button'); b.className = 'key'; b.dataset.k = k; b.textContent = KEYL(k); kp.appendChild(b); }
+  document.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => key(+b.dataset.k)));
+  document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    const m = {'*':10,'#':11,'Enter':11,'Escape':10,'a':12,'d':13}; if (/^\d$/.test(e.key)) key(+e.key); else if (m[e.key] != null) key(m[e.key]); });
+  buildTwin(); buildFsm();
+  $('host').value = localStorage.getItem('sacHost') || (location.protocol.startsWith('http') && location.port === '8765' ? location.host : '192.168.2.99:8765');
+  $('connectBtn').onclick = connect;
+  $('host').addEventListener('keydown', e => { if (e.key === 'Enter') connect(); });
+  $('muteBtn').onclick = () => { app.muted = !app.muted; $('muteBtn').textContent = app.muted ? '🔇' : '🔊'; snd.siren(false); };
+  document.querySelectorAll('#laWin button').forEach(b => b.onclick = () => { app.laWin = +b.dataset.w; document.querySelectorAll('#laWin button').forEach(x => x.classList.toggle('on', x === b)); });
+  $('laPause').onclick = () => { app.laPaused = !app.laPaused; laFrozenNow = uptimeNow(); $('laPause').textContent = app.laPaused ? 'Resume' : 'Pause'; };
+  $('laVcd').onclick = exportVCD;
+  $('atkBtn').onclick = () => cmd(app.attackRunning ? {cmd:'attack_stop'} : {cmd:'attack', max:40});
+  $('glRange').oninput = () => $('glMs').textContent = $('glRange').value + ' ms';
+  $('glBtn').onclick = async () => { const ms = +$('glRange').value, before = app.st ? app.st.alarm : 0;
+    $('glRes').textContent = `Injecting a ${ms} ms tamper pulse…`; await cmd({cmd:'glitch', ms}); await sleep(ms + 250);
+    const a = app.st && app.st.alarm;
+    $('glRes').innerHTML = before ? 'The alarm was already latched; clear it with the admin code first.' : a
+      ? `<b style="color:#fca5a5">${ms} ms pulse: alarm LATCHED.</b> The filter saw 8 high samples in a row.`
+      : `<b style="color:#86efac">${ms} ms pulse: rejected</b> by the shift-register glitch filter.`; };
+  $('duressBtn').onclick = () => keys([10,10,11], 120);
+  $('lidBtn').onclick = () => cmd({cmd:'tamper', on: !(app.io && app.io.hostTamper)});
+  $('rstBtn').onclick = () => { if (confirm('Soft-reset the controller core? Stored user codes are cleared.')) cmd({cmd:'reset'}); };
+  $('admRun').onclick = adminRun;
+  $('toastX').onclick = () => $('toast').classList.remove('show');
+  document.querySelectorAll('[data-sim]').forEach(b => b.onclick = async () => { const bit = 1 << +b.dataset.sim;
+    await cmd({cmd:'sim_input', value: app.simInputs | bit}); await sleep(60); await cmd({cmd:'sim_input', value: app.simInputs}); });
+  document.querySelectorAll('[data-simsw]').forEach(b => b.onclick = () => { const bit = 1 << +b.dataset.simsw;
+    app.simInputs ^= bit; b.classList.toggle('on', !!(app.simInputs & bit)); cmd({cmd:'sim_input', value: app.simInputs}); });
+  setInterval(fsmTick, 40);
+  (function frame(){ if (app.connected) { drawLA(); const up = uptimeNow(); $('hwUp').textContent = fmtT(up); if (app.st) twinTick(); } requestAnimationFrame(frame); })();
+  if (location.port === '8765') connect();
+}
+function twinTick(){ $('chipAct').setAttribute('opacity', (performance.now() / 250 | 0) % 2 ? .9 : .25); }
+Object.defineProperty(app, 'attackRunning', { get(){ return !!(app._atk && app._atk.running); } });
+const _au = attackUpdate; attackUpdate = a => { app._atk = a; _au(a); };
+init();
+</script>
+</body>
+</html>

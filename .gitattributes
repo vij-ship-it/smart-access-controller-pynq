@@ -1,0 +1,11 @@
+# Keep Linux line endings for files that run on the PYNQ board or in Icarus,
+# even when the repo is cloned on Windows (CRLF breaks bash scripts).
+*.sh   text eol=lf
+*.py   text eol=lf
+*.v    text eol=lf
+*.tcl  text eol=lf
+*.xdc  text eol=lf
+*.html text eol=lf
+*.md   text eol=lf
+*.bat  text eol=crlf
+*.png  binary

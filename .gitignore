@@ -1,0 +1,15 @@
+# Vivado build output (regenerate with the scripts in vivado/)
+build/
+.Xil/
+*.jou
+*.log
+*.str
+# bitstreams are built locally; board/sac.bit and board/sac.hwh are copied there by build_overlay.tcl
+board/sac.bit
+board/sac.hwh
+# simulation output
+sim/
+*.vcd
+# Python
+__pycache__/
+*.pyc
